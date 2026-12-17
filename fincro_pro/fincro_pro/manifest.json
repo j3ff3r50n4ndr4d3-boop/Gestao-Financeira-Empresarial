@@ -1,0 +1,10 @@
+{
+  "name": "FINCRO PRO — Gestão Financeira",
+  "short_name": "FINCRO PRO",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#101113",
+  "theme_color": "#101113",
+  "description": "Gestão financeira empresarial, fluxo de caixa, DRE, DFC e relatórios para pequenas e médias empresas",
+  "icons": []
+}
