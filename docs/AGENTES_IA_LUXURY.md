@@ -123,3 +123,35 @@ Para torná-los operacionais, implementar:
 6. Testes com dados fictícios, revisão de permissões, limites de uso, custos e tratamento de erros antes da operação real.
 
 **Regra de entrada em produção:** começar em modo de consulta e rascunho. Liberar ações automáticas somente depois de testar cada integração, definir responsáveis, limites e aprovações.
+
+
+## 10. Fase 1 implantada — Central interna de agentes
+
+Em 20/12/2026 foi iniciada a implantação no Fincro Pro:
+- Página **Central de Agentes IA** no menu, com os cinco perfis e chat individual.
+- Histórico de conversas por empresa e agente.
+- Tabelas `ai_agent_conversations`, `ai_agent_messages` e `ai_agent_approvals`, com RLS habilitado.
+- Edge Function `internal-ai-agents`, com JWT obrigatório e validação de vínculo/role `owner`, `admin` ou `manager`.
+- A função está em modo de consulta e rascunho. Não envia WhatsApp/e-mail, não publica, não cria pedidos e não altera lançamentos.
+- Contexto inicial: o Agente Financeiro e o Assistente Executivo recebem agregados de até 500 lançamentos financeiros; Vendas, Marketing e Diretoria recebem catálogo ativo limitado a 100 itens. Não são enviados nomes de clientes, contatos ou dados de funcionários nesta versão.
+- As mensagens e os agregados enviados ao modelo são processados pelo provedor de IA configurado. Antes do uso, a empresa deve avaliar sua política de privacidade e informar os usuários internos.
+
+### Ativação do provedor de IA
+1. No Supabase, abra o projeto **Gestão Financeira Empresarial**.
+2. Acesse **Edge Functions → Secrets**.
+3. Cadastre `OPENAI_API_KEY` com uma chave de API válida. Não cole essa chave no chat, no GitHub ou em `config.js`.
+4. Opcionalmente, cadastre `OPENAI_MODEL` com um modelo habilitado na conta.
+5. Abra o sistema, atualize com Ctrl+F5, entre com o usuário proprietário e acesse **Central de Agentes IA**.
+6. Faça primeiro testes com perguntas gerais e dados não sensíveis; depois valide cada agente com gestores autorizados.
+
+### Acesso de gestores
+- Crie/convide cada gestor em **Supabase → Authentication → Users**; mantenha o cadastro público desativado.
+- Depois de o usuário aceitar o convite, associe-o à empresa com role `manager` na tabela `company_members`. A política de banco permite que o proprietário faça essa associação somente em empresas das quais é proprietário.
+- A interface de administração de usuários/convites ainda precisa ser construída; a associação inicial é administrativa.
+- Papéis aceitos pelos agentes: `owner`, `admin`, `manager`. Somente `owner` e `admin` podem revisar aprovações no banco. A tela de fila de aprovações ainda não foi implementada.
+
+### Limitações desta entrega
+- A Edge Function foi publicada e está protegida por JWT, mas a conversa com o modelo só funcionará depois de cadastrar `OPENAI_API_KEY`.
+- A tela e o histórico foram adicionados ao repositório; ainda é necessário validar o fluxo no navegador com a chave configurada e executar testes reais de permissão com uma conta de gestor.
+- O contexto de negócio ainda é parcial: não há leitura integrada de pedidos/produção, campanhas, agenda ou chamados; não há conectores externos.
+- WhatsApp, e-mail, redes sociais e qualquer atendimento a clientes/fornecedores permanecem desativados nesta fase.
