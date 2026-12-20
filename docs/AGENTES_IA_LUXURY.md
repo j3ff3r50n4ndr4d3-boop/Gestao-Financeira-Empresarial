@@ -155,3 +155,9 @@ Em 20/12/2026 foi iniciada a implantação no Fincro Pro:
 - A tela e o histórico foram adicionados ao repositório; ainda é necessário validar o fluxo no navegador com a chave configurada e executar testes reais de permissão com uma conta de gestor.
 - O contexto de negócio ainda é parcial: não há leitura integrada de pedidos/produção, campanhas, agenda ou chamados; não há conectores externos.
 - WhatsApp, e-mail, redes sociais e qualquer atendimento a clientes/fornecedores permanecem desativados nesta fase.
+
+
+### Controle de visibilidade por perfil
+- O menu e a aba da Central de Agentes são ocultados na interface para quem não tenha role `owner`, `admin` ou `manager` na empresa selecionada.
+- A ocultação visual é apenas conveniência; a proteção real continua nas políticas RLS e na validação de vínculo feita pela Edge Function.
+- A política de leitura da tabela `companies` permite que membros autorizados da empresa a consultem. O proprietário também pode associar membros com role `admin` ou `manager`; não existe política de autoelevação de função.
