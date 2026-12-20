@@ -12,7 +12,7 @@ async function loadCompanies(){let {data,error}=await sb.from('companies').selec
 $('companySelect').addEventListener('change',async e=>{companyId=e.target.value;await refreshAll()});
 async function q(table,select='*',order=null){let req=sb.from(table).select(select).eq('company_id',companyId);if(order)req=req.order(order,{ascending:false});let {data,error}=await req;if(error)throw error;return data||[]}
 async function refreshAll(){if(!companyId)return;try{[branches,banks,categories,costs,contacts,txs,budgets,statementLines,recurring,ledgerAccounts,journalEntries,journalLines,employees,payrollRuns,payrollItems,products,stockMovements,taxObligations]=await Promise.all([q('branches'),q('bank_accounts'),q('financial_categories'),q('cost_centers'),q('contacts'),q('financial_transactions','*','due_date'),q('budgets','*','period_month'),q('bank_statement_lines','*','posted_at'),q('recurring_rules'),q('chart_of_accounts'),q('journal_entries','*','entry_date'),q('journal_lines'),q('employees','*','full_name'),q('payroll_runs','*','competence'),q('payroll_items'),q('inventory_products','*','name'),q('inventory_movements','*','movement_date'),q('tax_obligations','*','due_date')]);renderAll()}catch(e){alert('Erro ao carregar dados: '+e.message)}}
-function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const t={dashboard:['Visão geral','Indicadores financeiros consolidados.'],transactions:['Contas a pagar e receber','Gerencie compromissos e liquidações.'],cashflow:['Fluxo de caixa','Movimentações realizadas e projeções.'],dre:['DRE gerencial','Resultado financeiro do período.'],accounting:['Contabilidade','Plano de contas, partidas dobradas e balanço gerencial.'],banks:['Contas bancárias','Saldos e contas da empresa.'],ofx:['Importação OFX','Conciliação de extratos bancários.'],reconcile:['Conciliação bancária','Associe linhas do extrato aos lançamentos financeiros.'],recurring:['Lançamentos recorrentes','Programe despesas e receitas periódicas.'],branches:['Empresas e filiais','Estrutura empresarial e unidades.'],contacts:['Clientes e fornecedores','Cadastro de parceiros comerciais.'],categories:['Categorias e custos','Plano financeiro e centros de custo.'],budgets:['Orçamentos','Planejamento versus realizado.'],employees:['Funcionários','Cadastro e situação da equipe.'],payroll:['Folha de pagamento','Competências, descontos e encargos.'],inventory:['Estoque','Produtos, materiais e movimentações.'],taxes:['Obrigações tributárias','Controle de vencimentos e pagamentos.'],reports:['Relatórios','Exportação e análise dos dados.'],settings:['Backup e segurança','Faça cópias, restaure ou limpe os dados da empresa ativa.']};$('pageTitle').textContent=t[p][0];$('pageSub').textContent=t[p][1];renderAll()}
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const t={dashboard:['Visão geral','Indicadores financeiros consolidados.'],transactions:['Contas a pagar e receber','Gerencie compromissos e liquidações.'],cashflow:['Fluxo de caixa','Movimentações realizadas e projeções.'],dre:['DRE gerencial','Resultado financeiro do período.'],accounting:['Contabilidade','Plano de contas, partidas dobradas e balanço gerencial.'],banks:['Contas bancárias','Saldos e contas da empresa.'],ofx:['Importação OFX','Conciliação de extratos bancários.'],reconcile:['Conciliação bancária','Associe linhas do extrato aos lançamentos financeiros.'],recurring:['Lançamentos recorrentes','Programe despesas e receitas periódicas.'],branches:['Empresas e filiais','Estrutura empresarial e unidades.'],contacts:['Clientes e fornecedores','Cadastro de parceiros comerciais.'],categories:['Categorias e custos','Plano financeiro e centros de custo.'],budgets:['Orçamentos','Planejamento versus realizado.'],employees:['Funcionários','Cadastro e situação da equipe.'],payroll:['Folha de pagamento','Competências, descontos e encargos.'],inventory:['Estoque','Produtos, materiais e movimentações.'],taxes:['Obrigações tributárias','Controle de vencimentos e pagamentos.'],reports:['Relatórios','Exportação e análise dos dados.'],agents:['Central de Agentes IA','Assistentes internos para você e os gestores.'],settings:['Backup e segurança','Faça cópias, restaure ou limpe os dados da empresa ativa.']};$('pageTitle').textContent=t[p][0];$('pageSub').textContent=t[p][1];renderAll()}
 document.querySelectorAll('.nav[data-page]').forEach(n=>n.addEventListener('click',()=>go(n.dataset.page)));
 function periodTx(){let p=$('period').value;return txs.filter(t=>{const d=t.status==='paid'?(t.paid_at||t.due_date):t.due_date;return p==='all'||(p==='year'?d.startsWith(today().slice(0,4)):d.startsWith(month()))})}$('period').addEventListener('change',renderAll);
 function renderAll(){syncDemoControls();for(const id of ['reportStart','cfStart','dreStart'])if($(id)&&!$(id).value)$(id).value=month()+'-01';for(const id of ['reportEnd','cfEnd','dreEnd'])if($(id)&&!$(id).value)$(id).value=today();renderReports();renderDashboard();renderTransactions();renderCashflow();renderDRE();renderBanks();renderCompanies();renderContacts();renderCategories();renderBudgets();renderReconciliation();renderRecurring();renderAccounting();renderEmployees();renderPayroll();renderInventory();renderTaxes();fillOFXAccounts()}
@@ -331,3 +331,68 @@ function addTaxObligation(){modal('Nova obrigação tributária',field('tax_name
 async function payTax(id){const t=taxObligations.find(x=>x.id===id);if(!t)return;if(!confirm('Confirma que esta obrigação foi paga? Será criado um lançamento de despesa liquidada no financeiro.'))return;try{await createExpenseOnce({ref:'FINCRO:TAX:'+id,description:'Pagamento de tributo - '+t.tax_name,amount:t.amount,date:today(),notes:'Gerado automaticamente pelo módulo de obrigações tributárias. Competência '+t.competence+'.'})}catch(e){alert('Não foi possível integrar o pagamento ao financeiro: '+e.message);return}const {error}=await sb.from('tax_obligations').update({status:'paid',paid_at:today()}).eq('id',id).eq('company_id',companyId);if(error){alert('O lançamento financeiro pode já ter sido criado. Atualize e tente novamente: '+error.message);return}await refreshAll()}
 
 function exportStockReport(){const start=$('stockStart')?.value||'',end=$('stockEnd')?.value||'',arr=stockMovements.filter(m=>(!start||m.movement_date>=start)&&(!end||m.movement_date<=end)).sort((a,b)=>a.movement_date.localeCompare(b.movement_date));const rows=[['Data','SKU','Produto','Movimento','Quantidade','Unidade','Custo unitário','Valor total','Origem','Observações'],...arr.map(m=>{const p=products.find(x=>x.id===m.product_id)||{};const type=({in:'Entrada',out:'Saída',adjustment:'Ajuste positivo'}[m.movement_type]||m.movement_type);return [m.movement_date,p.sku||'',p.name||'',type,Number(m.quantity),p.unit||'',Number(m.unit_cost||0),Number(m.quantity)*Number(m.unit_cost||0),m.source||'',m.notes||'']})];downloadCSV(rows,'fincro-relatorio-estoque.csv')}
+
+
+// CENTRAL DE AGENTES IA — primeira fase interna (consulta e rascunhos).
+const AGENT_META = {
+ executive:{title:'Assistente da Diretoria',subtitle:'Prioridades, riscos e decisões'},
+ sales:{title:'Agente de Vendas',subtitle:'Oportunidades, propostas e acompanhamento comercial'},
+ marketing:{title:'Agente de Marketing',subtitle:'Campanhas, conteúdo e análise de resultados'},
+ finance:{title:'Agente Financeiro',subtitle:'Fluxo de caixa, contas e indicadores gerenciais'},
+ support:{title:'Agente de Atendimento',subtitle:'Padronização de respostas e ocorrências internas'}
+};
+let activeAgent='executive', activeAgentConversation=null, agentBusy=false;
+function selectAgent(key){
+ if(!AGENT_META[key])return;
+ activeAgent=key;activeAgentConversation=null;
+ document.querySelectorAll('.agent-choice').forEach(b=>b.classList.toggle('active',b.dataset.agent===key));
+ $('agentTitle').textContent=AGENT_META[key].title;$('agentSubtitle').textContent=AGENT_META[key].subtitle;
+ $('agentMessages').innerHTML='<div class="empty">Carregando histórico...</div>';
+ loadAgentConversations();
+}
+async function loadAgentConversations(){
+ if(!companyId||!user)return;
+ const {data,error}=await sb.from('ai_agent_conversations').select('id,title,updated_at')
+  .eq('company_id',companyId).eq('agent_key',activeAgent).order('updated_at',{ascending:false}).limit(12);
+ if(error){$('agentHistory').textContent='Não foi possível carregar o histórico: '+error.message;return}
+ const list=data||[];
+ $('agentHistory').innerHTML=list.map(c=>'<button class="btn" data-conversation="'+c.id+'" onclick="openAgentConversation(\''+c.id+'\')">'+esc(c.title||'Conversa')+'</button>').join('')||'<span class="muted" style="font-size:11px">Nenhuma conversa anterior.</span>';
+ if(activeAgentConversation&&list.some(c=>c.id===activeAgentConversation)){await openAgentConversation(activeAgentConversation)}
+ else if(list.length){await openAgentConversation(list[0].id)}
+ else{$('agentMessages').innerHTML='<div class="empty">Comece uma conversa com '+esc(AGENT_META[activeAgent].title)+'.</div>'}
+}
+async function openAgentConversation(id){
+ activeAgentConversation=id;
+ const {data,error}=await sb.from('ai_agent_messages').select('id,sender_role,content,created_at')
+  .eq('company_id',companyId).eq('conversation_id',id).order('created_at',{ascending:true}).limit(80);
+ if(error){$('agentMessages').textContent='Erro ao abrir conversa: '+error.message;return}
+ renderAgentMessages(data||[]);
+ document.querySelectorAll('#agentHistory button').forEach(b=>b.classList.toggle('primary',b.dataset.conversation===id));
+}
+function renderAgentMessages(messages){
+ const root=$('agentMessages');
+ root.innerHTML='';
+ if(!messages.length){root.innerHTML='<div class="empty">Sem mensagens nesta conversa.</div>';return}
+ messages.forEach(m=>{const el=document.createElement('div');el.className='agent-bubble '+(m.sender_role==='user'?'user':'assistant');el.textContent=m.content;root.appendChild(el)});
+ root.scrollTop=root.scrollHeight;
+}
+function newAgentConversation(){activeAgentConversation=null;$('agentMessages').innerHTML='<div class="empty">Nova conversa. Escreva sua solicitação abaixo.</div>';document.querySelectorAll('#agentHistory button').forEach(b=>b.classList.remove('primary'))}
+$('agentChatForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();if(agentBusy)return;
+ const prompt=$('agentPrompt').value.trim();if(!prompt||!companyId)return;
+ agentBusy=true;$('agentSendBtn').disabled=true;$('agentSendBtn').textContent='Aguarde...';
+ const root=$('agentMessages');const pending=document.createElement('div');pending.className='agent-bubble user';pending.textContent=prompt;root.appendChild(pending);
+ const loading=document.createElement('div');loading.className='agent-bubble assistant';loading.textContent='Analisando sua solicitação...';root.appendChild(loading);root.scrollTop=root.scrollHeight;
+ $('agentPrompt').value='';
+ try{
+  const {data,error}=await sb.functions.invoke('internal-ai-agents',{body:{company_id:companyId,agent_key:activeAgent,message:prompt,conversation_id:activeAgentConversation}});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  activeAgentConversation=data.conversation_id;
+  await loadAgentConversations();
+ }catch(err){
+  loading.textContent='Não foi possível obter a resposta: '+(err.message||'Erro desconhecido')+'. Verifique se OPENAI_API_KEY foi cadastrada nos segredos da função.';
+ }finally{
+  agentBusy=false;$('agentSendBtn').disabled=false;$('agentSendBtn').textContent='Enviar mensagem ↑';
+ }
+});
