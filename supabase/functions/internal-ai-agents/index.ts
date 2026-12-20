@@ -116,9 +116,10 @@ CONTEXTO DISPONÍVEL: ${JSON.stringify(context)}`;
     })
   });
   if (!completion.ok) {
-    const detail = await completion.text();
-    console.error("AI provider error", completion.status, detail.slice(0, 500));
-    return response({ error: "O provedor de IA não respondeu. Verifique a chave e a configuração do modelo." }, 502);
+    // Never log provider response bodies: they may contain credential fragments or sensitive diagnostics.
+    await completion.text();
+    console.error("AI provider request failed", completion.status);
+    return response({ error: completion.status === 401 ? "A chave OpenAI configurada foi recusada. O administrador deve substituí-la nos Secrets." : "O provedor de IA não respondeu. Verifique a configuração do modelo." }, 502);
   }
   const result = await completion.json();
   const answer = result.choices?.[0]?.message?.content?.trim();
