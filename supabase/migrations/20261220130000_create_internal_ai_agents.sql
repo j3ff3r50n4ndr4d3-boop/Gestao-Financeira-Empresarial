@@ -30,3 +30,6 @@ drop policy if exists company_members_insert_manager_by_owner on public.company_
 create policy company_members_insert_manager_by_owner on public.company_members for insert to authenticated with check (
  role in ('admin','manager') and exists (select 1 from public.companies c where c.id=company_members.company_id and c.owner_id=(select auth.uid()))
 );
+-- Allow the roles used by the internal AI access policies.
+alter table public.company_members drop constraint if exists company_members_role_check;
+alter table public.company_members add constraint company_members_role_check check (role in ('owner','admin','manager'));
