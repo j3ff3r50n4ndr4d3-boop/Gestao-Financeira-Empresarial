@@ -19,3 +19,14 @@ create policy ai_agent_approvals_review_managers on public.ai_agent_approvals fo
 grant select,insert,update on public.ai_agent_conversations to authenticated;
 grant select,insert on public.ai_agent_messages to authenticated;
 grant select,insert,update on public.ai_agent_approvals to authenticated;
+
+-- Permit assigned company managers to read their company record.
+drop policy if exists companies_select_members on public.companies;
+create policy companies_select_members on public.companies for select to authenticated using (
+ exists (select 1 from public.company_members m where m.company_id=companies.id and m.user_id=(select auth.uid()) and m.role in ('owner','admin','manager'))
+);
+-- Only the actual company owner can add manager/admin memberships; no self-promotion.
+drop policy if exists company_members_insert_manager_by_owner on public.company_members;
+create policy company_members_insert_manager_by_owner on public.company_members for insert to authenticated with check (
+ role in ('admin','manager') and exists (select 1 from public.companies c where c.id=company_members.company_id and c.owner_id=(select auth.uid()))
+);
