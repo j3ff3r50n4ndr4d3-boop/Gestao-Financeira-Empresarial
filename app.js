@@ -387,7 +387,9 @@ $('agentChatForm')?.addEventListener('submit',async e=>{
   activeAgentConversation=data.conversation_id;
   await loadAgentConversations();
  }catch(err){
-  loading.textContent='Não foi possível obter a resposta: '+(err.message||'Erro desconhecido')+'. Verifique se OPENAI_API_KEY foi cadastrada nos segredos da função.';
+   let detail=err.message||'Erro desconhecido';
+   try{if(err.context&&typeof err.context.json==='function'){const payload=await err.context.json();if(payload?.error)detail=payload.error}}catch(_){}
+   loading.textContent='Não foi possível obter a resposta: '+detail;
  }finally{
   agentBusy=false;$('agentSendBtn').disabled=false;$('agentSendBtn').textContent='Enviar mensagem ↑';
  }
