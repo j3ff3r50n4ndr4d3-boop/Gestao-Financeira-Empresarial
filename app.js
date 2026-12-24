@@ -335,13 +335,9 @@ function exportStockReport(){const start=$('stockStart')?.value||'',end=$('stock
 
 // CENTRAL DE AGENTES IA — primeira fase interna (consulta e rascunhos).
 const AGENT_META = {
- executive:{title:'Assistente da Diretoria',subtitle:'Prioridades, riscos e decisões'},
- sales:{title:'Agente de Vendas',subtitle:'Oportunidades, propostas e acompanhamento comercial'},
- marketing:{title:'Agente de Marketing',subtitle:'Campanhas, conteúdo e análise de resultados'},
- finance:{title:'Agente Financeiro',subtitle:'Fluxo de caixa, contas e indicadores gerenciais'},
- support:{title:'Agente de Atendimento',subtitle:'Padronização de respostas e ocorrências internas'}
+ finance:{title:'Agente Inteligente Financeiro',subtitle:'Análise financeira, fluxo de caixa, DRE, contas, orçamento e indicadores'}
 };
-let activeAgent='executive', activeAgentConversation=null, agentBusy=false;
+let activeAgent='finance', activeAgentConversation=null, agentBusy=false;
 function selectAgent(key){
  if(!AGENT_META[key])return;
  activeAgent=key;activeAgentConversation=null;
