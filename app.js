@@ -400,7 +400,7 @@ function productForm(p=null){
  const children=p?products.filter(x=>x.parent_product_id===p.id):[];
  const currentColors=[...new Set(children.map(x=>x.variant_color).filter(Boolean))].join(', ');
  const currentSizes=[...new Set(children.map(x=>x.variant_size).filter(Boolean))].join(', ');
- const gradeFields=isParent?'<div class="notice"><b>Grades e variações</b><br>Cadastre as cores e os tamanhos neste mesmo produto. O sistema criará uma combinação para cada cruzamento, com SKU e estoque próprios.</div>'+field('variant_colors','Cores (separe por vírgula)','text',false)+field('variant_sizes','Tamanhos (separe por vírgula)','text',false):'';
+ const gradeFields=isParent?'<div class="notice"><b>Grades e variações</b><br>Informe cores e tamanhos. Depois, indique a quantidade inicial de cada combinação no formato Cor | Tamanho | Quantidade, uma por linha. Exemplo: Preto | P | 10</div>'+field('variant_colors','Cores (separe por vírgula)','text',false)+field('variant_sizes','Tamanhos (separe por vírgula)','text',false)+'<div class="field span2"><label>Quantidade por cor e tamanho</label><textarea name="variant_quantities" rows="5" placeholder="Preto | P | 10&#10;Preto | M | 8&#10;Branco | P | 5"></textarea><small>Deixe sem quantidade as combinações que ainda não têm saldo inicial.</small></div>':'';
  const quantityField=p?'':field('initial_quantity','Quantidade inicial no estoque selecionado','text',false);
  modal(p?'Editar produto':'Novo produto',field('sku','SKU/código','text',false)+field('name','Nome do produto ou matéria-prima','text',true,null,true)+field('unit','Unidade (UN, KG, MT...)','text',true)+field('cost_price','Custo unitário (R$) — ex.: 7,90','text',true)+field('sale_price','Preço de venda (opcional — deixe vazio para matéria-prima)','text',false)+field('min_stock','Estoque mínimo (opcional) — ex.: 10,5','text',false)+gradeFields+quantityField,async f=>{
  const data={company_id:companyId,sku:f.get('sku')||null,name:f.get('name').trim(),unit:f.get('unit').trim().toUpperCase(),cost_price:decimal(f.get('cost_price')),sale_price:decimal(f.get('sale_price'),true),min_stock:decimal(f.get('min_stock'),true)??0,is_active:true};
@@ -416,15 +416,35 @@ function productForm(p=null){
   if((colors.length||sizes.length)&&(!colors.length||!sizes.length))throw Error('Para gerar a grade, informe pelo menos uma cor e um tamanho.');
   if(colors.length*sizes.length>100)throw Error('Máximo de 100 combinações por grade.');
   if(colors.length&&sizes.length){
-   const {data:existing,error:readError}=await sb.from('inventory_products').select('variant_color,variant_size').eq('company_id',companyId).eq('parent_product_id',productId);
+   const {data:existing,error:readError}=await sb.from('inventory_products').select('id,variant_color,variant_size').eq('company_id',companyId).eq('parent_product_id',productId);
    if(readError)throw readError;
+   const byVariant=new Map((existing||[]).map(v=>[String(v.variant_color).toLowerCase()+'|'+String(v.variant_size).toLowerCase(),v]));
+   const quantities=new Map();
+   String(f.get('variant_quantities')||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).forEach((line,i)=>{
+    const parts=line.split('|').map(x=>x.trim());
+    if(parts.length!==3)throw Error('Linha '+(i+1)+': use Cor | Tamanho | Quantidade.');
+    const qty=decimal(parts[2]);
+    if(qty<0)throw Error('As quantidades não podem ser negativas.');
+    const key=parts[0].toLowerCase()+'|'+parts[1].toLowerCase();
+    if(quantities.has(key))throw Error('Quantidade repetida para '+parts[0]+' / '+parts[1]+'.');
+    quantities.set(key,{color:parts[0],size:parts[1],qty});
+   });
+   const requested=[...quantities.values()];
+   for(const qv of requested)if(!colors.some(x=>x.toLowerCase()===qv.color.toLowerCase())||!sizes.some(x=>x.toLowerCase()===qv.size.toLowerCase()))throw Error('A quantidade informada para '+qv.color+' / '+qv.size+' não corresponde às cores e tamanhos cadastrados.');
+   if(requested.some(x=>x.qty>0)&&!selectedWarehouseId)throw Error('Selecione um estoque antes de informar quantidades.');
    const rows=[];
    for(const color of colors)for(const size of sizes){
-    if((existing||[]).some(v=>String(v.variant_color).toLowerCase()===color.toLowerCase()&&String(v.variant_size).toLowerCase()===size.toLowerCase()))continue;
+    const key=color.toLowerCase()+'|'+size.toLowerCase();
+    if(byVariant.has(key))continue;
     const suffix=(color+'-'+size).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
     rows.push({company_id:companyId,parent_product_id:productId,sku:(data.sku?data.sku+'-':'')+suffix,name:data.name+' — '+color+' / '+size,unit:data.unit,cost_price:data.cost_price,sale_price:data.sale_price,min_stock:0,variant_color:color,variant_size:size,is_active:true});
    }
-   if(rows.length){const {error}=await sb.from('inventory_products').insert(rows);if(error)throw error}
+   if(rows.length){const {data:created,error}=await sb.from('inventory_products').insert(rows).select('id,variant_color,variant_size');if(error)throw error;for(const v of created)byVariant.set(String(v.variant_color).toLowerCase()+'|'+String(v.variant_size).toLowerCase(),v)}
+   for(const qv of requested)if(qv.qty>0){
+    const variant=byVariant.get(qv.color.toLowerCase()+'|'+qv.size.toLowerCase());
+    const {error}=await sb.rpc('fincro_register_inventory_movement',{p_company_id:companyId,p_product_id:variant.id,p_movement_type:'in',p_quantity:qv.qty,p_unit_cost:data.cost_price,p_movement_date:today(),p_source:'Saldo inicial por grade',p_notes:'Quantidade inicial: '+qv.color+' / '+qv.size,p_warehouse_id:selectedWarehouseId});
+    if(error)throw Error('Variação '+qv.color+' / '+qv.size+' criada, mas não foi possível registrar a quantidade: '+error.message);
+   }
   }
  }
  products=await q('inventory_products','*','name');stockMovements=await q('inventory_movements','*','movement_date');renderInventory();
