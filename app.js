@@ -427,9 +427,22 @@ function productForm(p=null){
  if([data.cost_price,data.sale_price,data.min_stock,initialQuantity].some(x=>x!==null&&x<0))throw Error('Valores não podem ser negativos.');
  if(initialQuantity>0&&!selectedWarehouseId)throw Error('Selecione um estoque antes de informar a quantidade inicial.');
  if(data.sku){let skuCheck=sb.from('inventory_products').select('id,name').eq('company_id',companyId).eq('sku',data.sku);if(p)skuCheck=skuCheck.neq('id',p.id);const {data:matches,error:skuError}=await skuCheck.limit(1);if(skuError)throw skuError;if(matches?.length)throw Error('O SKU "'+data.sku+'" já está cadastrado no produto "'+matches[0].name+'". Informe outro código.');}
- let productId;
+ let productId,createdParent=false;
  if(p){const res=await sb.from('inventory_products').update(data).eq('id',p.id).eq('company_id',companyId);if(res.error)throw res.error;productId=p.id}
- else{const res=await sb.from('inventory_products').insert(data).select('id').single();if(res.error){if(res.error.code==='23505')throw Error('Este SKU já está cadastrado. Informe um código diferente para o produto principal.');throw res.error}productId=res.data.id;if(initialQuantity>0){const {error}=await sb.rpc('fincro_register_inventory_movement',{p_company_id:companyId,p_product_id:productId,p_movement_type:'in',p_quantity:initialQuantity,p_unit_cost:data.cost_price,p_movement_date:today(),p_source:'Saldo inicial do cadastro',p_notes:'Quantidade informada no cadastro do produto.',p_warehouse_id:selectedWarehouseId});if(error)throw Error('Produto cadastrado, mas não foi possível registrar a quantidade inicial: '+error.message)}}
+ else{
+  let existingParent=null;
+  if(data.sku){const {data:found,error:findError}=await sb.from('inventory_products').select('id,name,parent_product_id').eq('company_id',companyId).eq('sku',data.sku).limit(1);if(findError)throw findError;existingParent=found?.[0]||null}
+  if(existingParent){
+   if(existingParent.parent_product_id||String(existingParent.name||'').trim().toLowerCase()!==data.name.toLowerCase())throw Error('O SKU "'+data.sku+'" já pertence ao produto "'+existingParent.name+'". Use outro SKU ou edite o cadastro existente.');
+   productId=existingParent.id;
+   const {error:updateError}=await sb.from('inventory_products').update(data).eq('id',productId).eq('company_id',companyId);if(updateError)throw updateError;
+  }else{
+   const res=await sb.from('inventory_products').insert(data).select('id').single();
+   if(res.error){if(res.error.code==='23505')throw Error('O SKU "'+data.sku+'" já foi cadastrado. Atualize a tela e edite o produto existente para continuar.');throw res.error}
+   productId=res.data.id;createdParent=true;
+  }
+  if(initialQuantity>0&&createdParent){const {error}=await sb.rpc('fincro_register_inventory_movement',{p_company_id:companyId,p_product_id:productId,p_movement_type:'in',p_quantity:initialQuantity,p_unit_cost:data.cost_price,p_movement_date:today(),p_source:'Saldo inicial do cadastro',p_notes:'Quantidade informada no cadastro do produto.',p_warehouse_id:selectedWarehouseId});if(error)throw Error('Produto cadastrado, mas não foi possível registrar a quantidade inicial: '+error.message)}
+ }
  if(isParent){
   const colors=[...new Set(String(f.get('variant_colors')||'').split(',').map(x=>x.trim()).filter(Boolean))];
   const sizes=[...new Set(String(f.get('variant_sizes')||'').split(',').map(x=>x.trim()).filter(Boolean))];
