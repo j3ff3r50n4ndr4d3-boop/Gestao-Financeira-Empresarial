@@ -400,7 +400,7 @@ function productForm(p=null){
  const children=p?products.filter(x=>x.parent_product_id===p.id):[];
  const currentColors=[...new Set(children.map(x=>x.variant_color).filter(Boolean))].join(', ');
  const currentSizes=[...new Set(children.map(x=>x.variant_size).filter(Boolean))].join(', ');
- const gradeFields=isParent?'<div class="notice"><b>Grades e variações</b><br>Informe cores e tamanhos. Depois, indique a quantidade inicial de cada combinação no formato Cor | Tamanho | Quantidade, uma por linha. Exemplo: Preto | P | 10</div>'+field('variant_colors','Cores (separe por vírgula)','text',false)+field('variant_sizes','Tamanhos (separe por vírgula)','text',false)+'<div class="field span2"><label>Quantidade por cor e tamanho</label><textarea name="variant_quantities" rows="5" placeholder="Preto | P | 10&#10;Preto | M | 8&#10;Branco | P | 5"></textarea><small>Deixe sem quantidade as combinações que ainda não têm saldo inicial.</small></div>':'';
+ const gradeFields=isParent?'<div class="notice"><b>Grades e variações</b><br>Informe cores e tamanhos. Abaixo, uma única matriz permite lançar todas as quantidades por combinação.</div>'+field('variant_colors','Cores (separe por vírgula)','text',false)+field('variant_sizes','Tamanhos (separe por vírgula)','text',false)+'<div class="field span2"><label>Quantidade por tamanho e cor</label><div id="variantQuantityGrid" class="tablewrap"><div class="muted">Informe as cores e os tamanhos para montar a grade.</div></div><small>Preencha cada célula com a quantidade inicial. Deixe 0 ou vazio quando não houver saldo.</small></div>':'';
  const quantityField=p?'':field('initial_quantity','Quantidade inicial no estoque selecionado','text',false);
  modal(p?'Editar produto':'Novo produto',field('sku','SKU/código','text',false)+field('name','Nome do produto ou matéria-prima','text',true,null,true)+field('unit','Unidade (UN, KG, MT...)','text',true)+field('cost_price','Custo unitário (R$) — ex.: 7,90','text',true)+field('sale_price','Preço de venda (opcional — deixe vazio para matéria-prima)','text',false)+field('min_stock','Estoque mínimo (opcional) — ex.: 10,5','text',false)+gradeFields+quantityField,async f=>{
  const data={company_id:companyId,sku:f.get('sku')||null,name:f.get('name').trim(),unit:f.get('unit').trim().toUpperCase(),cost_price:decimal(f.get('cost_price')),sale_price:decimal(f.get('sale_price'),true),min_stock:decimal(f.get('min_stock'),true)??0,is_active:true};
@@ -449,7 +449,20 @@ function productForm(p=null){
  }
  products=await q('inventory_products','*','name');stockMovements=await q('inventory_movements','*','movement_date');renderInventory();
  });
- if(p)setTimeout(()=>{const f=$('modalForm');for(const [k,v] of Object.entries(p)){const el=f.elements.namedItem(k);if(el&&v!=null)el.value=String(v).replace('.',',')}const colors=f.elements.namedItem('variant_colors'),sizes=f.elements.namedItem('variant_sizes');if(colors)colors.value=currentColors;if(sizes)sizes.value=currentSizes},0)
+ if(isParent)setTimeout(()=>{
+  const f=$('modalForm'),colorInput=f.elements.namedItem('variant_colors'),sizeInput=f.elements.namedItem('variant_sizes'),grid=$('variantQuantityGrid');
+  const renderGrid=()=>{
+   const colors=[...new Set(String(colorInput?.value||'').split(',').map(x=>x.trim()).filter(Boolean))],sizes=[...new Set(String(sizeInput?.value||'').split(',').map(x=>x.trim()).filter(Boolean))];
+   if(!grid)return;
+   if(!colors.length||!sizes.length){grid.innerHTML='<div class="muted">Informe as cores e os tamanhos para montar a grade.</div>';return}
+   if(colors.length*sizes.length>100){grid.innerHTML='<div class="notice">Máximo de 100 combinações por grade.</div>';return}
+   const previous={};grid.querySelectorAll('input[data-variant-key]').forEach(el=>previous[el.dataset.variantKey]=el.value);
+   const rows=sizes.map((size,si)=>'<tr><th>'+esc(size)+'</th>'+colors.map((color,ci)=>{const key=ci+'_'+si;return '<td><input type="number" min="0" step="any" name="variant_qty_'+key+'" data-variant-key="'+key+'" value="'+esc(previous[key]||'')+'" placeholder="0" style="width:76px;min-width:64px"></td>'}).join('')+'</tr>').join('');
+   grid.innerHTML='<table><thead><tr><th>Tamanho / Cor</th>'+colors.map(color=>'<th>'+esc(color)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+  };
+  colorInput?.addEventListener('input',renderGrid);sizeInput?.addEventListener('input',renderGrid);renderGrid();
+ },0);
+ if(p)setTimeout(()=>{const f=$('modalForm');for(const [k,v] of Object.entries(p)){const el=f.elements.namedItem(k);if(el&&v!=null)el.value=String(v).replace('.',',')}const colors=f.elements.namedItem('variant_colors'),sizes=f.elements.namedItem('variant_sizes');if(colors)colors.value=currentColors;if(sizes)sizes.value=currentSizes;const evt=new Event('input');colors?.dispatchEvent(evt);sizes?.dispatchEvent(evt)},0)
 }
 function addProduct(){productForm()}function editProduct(id){const p=products.find(x=>x.id===id);if(p)productForm(p)}
 function transferStock(){
