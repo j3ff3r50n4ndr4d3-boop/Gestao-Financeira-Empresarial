@@ -494,7 +494,9 @@ function productForm(p=null){
    if(colors.length*sizes.length>100){grid.innerHTML='<div class="notice">Máximo de 100 combinações por grade.</div>';return}
    const previous={};grid.querySelectorAll('input[data-variant-key]').forEach(el=>previous[el.dataset.variantKey]=el.value);
    const rows=sizes.map((size,si)=>'<tr><th>'+esc(size)+'</th>'+colors.map((color,ci)=>{const key=ci+'_'+si;return '<td><input type="number" min="0" step="any" name="variant_qty_'+key+'" data-variant-key="'+key+'" value="'+esc(previous[key]||'')+'" placeholder="0" style="width:76px;min-width:64px"></td>'}).join('')+'</tr>').join('');
-   grid.innerHTML='<table><thead><tr><th>Tamanho / Cor</th>'+colors.map(color=>'<th>'+esc(color)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+   grid.innerHTML='<table><thead><tr><th>Tamanho / Cor</th>'+colors.map(color=>'<th>'+esc(color)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table><div class="notice" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center"><b>Quantidade total</b><strong id="variantQuantityTotal">0</strong></div>';
+   const updateTotal=()=>{const total=[...grid.querySelectorAll('input[data-variant-key]')].reduce((sum,el)=>sum+(Number(String(el.value||'').replace(',','.'))||0),0);const out=$('variantQuantityTotal');if(out)out.textContent=total.toLocaleString('pt-BR',{maximumFractionDigits:3})+' unidades'};
+   grid.querySelectorAll('input[data-variant-key]').forEach(el=>el.addEventListener('input',updateTotal));updateTotal();
   };
   colorInput?.addEventListener('input',renderGrid);sizeInput?.addEventListener('input',renderGrid);renderGrid();
  },0);
