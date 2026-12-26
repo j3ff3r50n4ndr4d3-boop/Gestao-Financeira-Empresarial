@@ -406,7 +406,7 @@ async function saveFiscalSettings(){
  fiscalSettings=await q('fiscal_settings');renderFiscal();alert('Configuração salva. A transmissão continua bloqueada até a integração e validação do certificado A1.');
 }
 async function createFiscalDraft(){
- const model=$('fiscalDraftModel').value,amount=Number($('fiscalDraftAmount').value||0),recipient=$('fiscalDraftRecipient').value.trim(),taxId=$('fiscalDraftTaxId').value.replace(/\\D/g,''),description=$('fiscalDraftDescription').value.trim();
+ const model=$('fiscalDraftModel').value,amount=Number($('fiscalDraftAmount').value||0),recipient=$('fiscalDraftRecipient').value.trim(),taxId=$('fiscalDraftTaxId').value.replace(/\D/g,''),description=$('fiscalDraftDescription').value.trim();
  if(!Number.isFinite(amount)||amount<0){alert('Informe um valor válido.');return}
  if(!description){alert('Descreva a operação ou serviço.');return}
  const cfg=fiscalSettings.find(x=>x.fiscal_model===model),environment=cfg?.environment||'homologation';
