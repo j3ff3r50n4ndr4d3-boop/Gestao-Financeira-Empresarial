@@ -1,4 +1,4 @@
-const CACHE='fincro-pro-shell-v20-optional-min-stock';
+const CACHE='fincro-pro-shell-v22-embedded-product-grades';
 const ASSETS=['./','./index.html','./manifest.json','./config.js','./app.js','./icons/fincro-192.png','./icons/fincro-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));
