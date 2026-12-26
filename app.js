@@ -382,10 +382,29 @@ function renderInventory(){if(!$('productRows'))return;
  const active=products.filter(p=>p.is_active!==false),low=active.filter(p=>stockBalance(p.id,selectedWarehouseId)<Number(p.min_stock||0));
  $('stockProducts').textContent=active.length;$('stockLow').textContent=low.length;
  $('stockValue').textContent=money(active.reduce((s,p)=>s+stockBalance(p.id,selectedWarehouseId)*Number(p.cost_price||0),0));
- $('productRows').innerHTML=active.map(p=>'<tr><td>'+esc(p.sku||'—')+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.unit)+'</td><td>'+stockBalance(p.id,selectedWarehouseId).toLocaleString('pt-BR')+'</td><td>'+Number(p.min_stock||0).toLocaleString('pt-BR')+'</td><td>'+money(p.cost_price)+'</td><td><button class="btn" onclick="addStockMovement(\''+p.id+'\')">Movimentar</button> <button class="btn" onclick="editProduct(\''+p.id+'\')">Editar</button> <button class="btn danger" onclick="deleteCompanyRecord(\'inventory_products\',\''+p.id+'\',\'produto\')">Excluir</button></td></tr>').join('')||'<tr><td colspan="7" class="empty">Nenhum produto cadastrado.</td></tr>';
+ $('productRows').innerHTML=active.map(p=>'<tr><td><input type="checkbox" class="productBulkCheck" value="'+p.id+'"></td><td>'+esc(p.sku||'—')+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.unit)+'</td><td>'+stockBalance(p.id,selectedWarehouseId).toLocaleString('pt-BR')+'</td><td>'+Number(p.min_stock||0).toLocaleString('pt-BR')+'</td><td>'+money(p.cost_price)+'</td><td><button class="btn" onclick="addStockMovement(\''+p.id+'\')">Movimentar</button> <button class="btn" onclick="editProduct(\''+p.id+'\')">Editar</button> <button class="btn danger" onclick="deleteCompanyRecord(\'inventory_products\',\''+p.id+'\',\'produto\')">Excluir</button></td></tr>').join('')||'<tr><td colspan="8" class="empty">Nenhum produto cadastrado.</td></tr>'
  const start=$('stockStart')?.value||'',end=$('stockEnd')?.value||'';
  const filteredMovements=stockMovements.filter(m=>m.warehouse_id===selectedWarehouseId&&(!start||m.movement_date>=start)&&(!end||m.movement_date<=end));
  $('stockMovementRows').innerHTML=filteredMovements.slice().sort((a,b)=>b.movement_date.localeCompare(a.movement_date)).slice(0,300).map(m=>'<tr><td>'+fmt(m.movement_date)+'</td><td>'+esc(products.find(p=>p.id===m.product_id)?.name||'Produto')+'</td><td>'+({in:'Entrada',out:'Saída',adjustment:'Ajuste +'}[m.movement_type])+'</td><td>'+Number(m.quantity).toLocaleString('pt-BR')+'</td><td>'+money(m.unit_cost)+'</td><td>'+esc(m.source||'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="empty">Nenhuma movimentação registrada.</td></tr>';
+}
+function toggleAllProducts(checked){document.querySelectorAll('.productBulkCheck').forEach(el=>el.checked=checked)}
+async function deleteSelectedProducts(){
+ const ids=[...document.querySelectorAll('.productBulkCheck:checked')].map(el=>el.value);
+ if(!ids.length){alert('Marque pelo menos um produto para excluir.');return}
+ const selected=products.filter(p=>ids.includes(p.id));
+ if(!confirm('Excluir '+selected.length+' produto(s) selecionado(s)? Produtos com movimentações ou variações vinculadas serão preservados. Esta ação não poderá ser desfeita.'))return;
+ const ordered=selected.slice().sort((a,b)=>Number(!!b.parent_product_id)-Number(!!a.parent_product_id));
+ let deleted=0;const blocked=[];
+ for(const p of ordered){
+  const {count,error:checkError}=await sb.from('inventory_movements').select('id',{count:'exact',head:true}).eq('company_id',companyId).eq('product_id',p.id);
+  if(checkError){blocked.push(p.name+': falha ao verificar movimentações');continue}
+  if((count||0)>0){blocked.push(p.name+': possui movimentações');continue}
+  const {error}=await sb.from('inventory_products').delete().eq('id',p.id).eq('company_id',companyId);
+  if(error){blocked.push(p.name+': '+error.message);continue}
+  deleted++;
+ }
+ await refreshAll();
+ alert('Excluídos: '+deleted+'.\\nPreservados: '+blocked.length+(blocked.length?'\\n\\n'+blocked.slice(0,8).join('\\n'):''));
 }
 function changeStockWarehouse(id){selectedWarehouseId=id;renderInventory()}
 function warehouseForm(w=null){modal(w?'Editar estoque':'Novo estoque',field('code','Código/identificação','text',false)+field('name','Nome do estoque','text',true,null,true)+field('address','Endereço/localização','text',false,null,true)+field('responsible_name','Responsável','text',false)+field('description','Observações','text',false,null,true),async f=>{const data={company_id:companyId,code:f.get('code')?.trim().toUpperCase()||null,name:f.get('name').trim(),address:f.get('address')?.trim()||null,responsible_name:f.get('responsible_name')?.trim()||null,description:f.get('description')?.trim()||null};if(!data.name)throw Error('Informe o nome do estoque.');const result=w?await sb.from('inventory_warehouses').update(data).eq('id',w.id).eq('company_id',companyId):await sb.from('inventory_warehouses').insert(data);if(result.error)throw result.error;warehouses=await q('inventory_warehouses','*','name');if(!w){const created=warehouses.find(x=>x.name===data.name);if(created)selectedWarehouseId=created.id}renderInventory()});if(w)setTimeout(()=>{for(const [k,v] of Object.entries(w)){const el=$('modalForm')?.elements.namedItem(k);if(el&&v!=null)el.value=String(v)}},0)}
