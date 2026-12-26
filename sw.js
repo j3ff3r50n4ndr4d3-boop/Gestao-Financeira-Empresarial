@@ -1,4 +1,4 @@
-const CACHE='fincro-pro-shell-v28-variant-total-quantity';
+const CACHE='fincro-pro-shell-v29-inventory-quick-search';
 const ASSETS=['./','./index.html','./manifest.json','./config.js','./app.js','./icons/fincro-192.png','./icons/fincro-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));
