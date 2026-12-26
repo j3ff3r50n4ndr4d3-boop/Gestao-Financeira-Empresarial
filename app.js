@@ -48,7 +48,7 @@ function renderWorkingCapital(){
  set('wcNcg',money(ncg));set('wcCgl',money(cgl));set('wcCash',money(cash));set('wcInventory',money(inventoryValue));
  set('wcStockCount',products.filter(p=>p.is_active!==false).length+' produtos ativos · '+stockBelow+' abaixo do mínimo');
  set('wcReceivables',money(ar));set('wcInventoryLine',money(inventoryValue));set('wcPayables',money(ap));set('wcNcgLine',money(ncg));
- set('wcTaxOverdue',money(taxOverdue));set('wcTaxOpen',money(taxOpen));set('wcPayrollDraft',money(payrollPotential)+' · '+draftPayroll.length+' folha(s)');
+ set('wcTaxOverdue',money(taxOverdue));set('wcTaxOpen',money(taxOpen));set('wcPayrollDraft',money(payrollPotential)+' · '+draftPayroll.length+' folha(s) · fora da projeção');
  set('wcCurrent',ratio(currentAssets,knownLiabilities));set('wcQuick',ratio(cash+ar,knownLiabilities));set('wcImmediate',ratio(cash,knownLiabilities));
  set('wcLiquidityNote','Ativos conhecidos = caixa estimado + recebíveis + estoque. Passivos conhecidos = contas a pagar + tributos em aberto não identificados por mesmo valor e vencimento. Folha em rascunho é exibida à parte. A conciliação pode alterar os índices.');
  const forecast=[30,60,90].map(days=>{
