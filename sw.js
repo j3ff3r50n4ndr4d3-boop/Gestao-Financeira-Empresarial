@@ -1,4 +1,4 @@
-const CACHE='fincro-pro-shell-v26-unique-product-skus';
+const CACHE='fincro-pro-shell-v27-resume-partial-product-save';
 const ASSETS=['./','./index.html','./manifest.json','./config.js','./app.js','./icons/fincro-192.png','./icons/fincro-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));
