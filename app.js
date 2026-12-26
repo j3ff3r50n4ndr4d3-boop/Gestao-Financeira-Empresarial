@@ -396,6 +396,42 @@ async function deleteWarehouse(id){const w=warehouses.find(x=>x.id===id);if(!w)r
 
 function productForm(p=null){modal(p?'Editar produto':'Novo produto',field('sku','SKU/código','text',false)+field('name','Nome do produto','text',true,null,true)+field('unit','Unidade (UN, KG, MT...)','text',true)+field('cost_price','Custo unitário (R$)','number',true)+field('sale_price','Preço de venda (R$)','number',true)+field('min_stock','Estoque mínimo','number',true),async f=>{const data={company_id:companyId,sku:f.get('sku')||null,name:f.get('name').trim(),unit:f.get('unit').trim().toUpperCase(),cost_price:Number(f.get('cost_price')),sale_price:Number(f.get('sale_price')),min_stock:Number(f.get('min_stock')),is_active:true};if([data.cost_price,data.sale_price,data.min_stock].some(x=>x<0))throw Error('Valores não podem ser negativos.');const res=p?await sb.from('inventory_products').update(data).eq('id',p.id).eq('company_id',companyId):await sb.from('inventory_products').insert(data);if(res.error)throw res.error});if(p)setTimeout(()=>{const f=$('modalForm');for(const [k,v] of Object.entries(p)){const el=f.elements.namedItem(k);if(el&&v!=null)el.value=String(v)}},0)}
 function addProduct(){productForm()}function editProduct(id){const p=products.find(x=>x.id===id);if(p)productForm(p)}
+function transferStock(){
+ const active=warehouses.filter(w=>w.is_active!==false);
+ if(active.length<2){alert('Cadastre pelo menos dois estoques ativos para transferir.');return}
+ const source=selectedWarehouseId||active[0].id;
+ const destinations=active.filter(w=>w.id!==source);
+ if(!products.some(p=>p.is_active!==false)){alert('Cadastre um produto antes de transferir.');return}
+ const productOptions=products.filter(p=>p.is_active!==false).map(p=>({value:p.id,label:p.name+' ('+p.unit+')'}));
+ const sourceOptions=active.map(w=>({value:w.id,label:w.name}));
+ const destOptions=destinations.map(w=>({value:w.id,label:w.name}));
+ modal('Transferir entre estoques',
+  field('product_id','Produto','select',true,productOptions)+
+  field('source_warehouse_id','Estoque de origem','select',true,sourceOptions)+
+  field('destination_warehouse_id','Estoque de destino','select',true,destOptions)+
+  field('quantity','Quantidade','number',true)+
+  field('unit_cost','Custo unitário (R$)','number',true)+
+  field('transfer_date','Data da transferência','date',true)+
+  field('notes','Observações','text',false,null,true),
+  async f=>{
+   const data={product_id:f.get('product_id'),source_warehouse_id:f.get('source_warehouse_id'),destination_warehouse_id:f.get('destination_warehouse_id'),quantity:Number(f.get('quantity')),unit_cost:Number(f.get('unit_cost')||0),transfer_date:f.get('transfer_date')||today(),notes:f.get('notes')||null};
+   if(data.source_warehouse_id===data.destination_warehouse_id)throw Error('Origem e destino devem ser diferentes.');
+   if(data.quantity<=0||data.unit_cost<0)throw Error('Informe quantidade positiva e custo não negativo.');
+   if(data.quantity>stockBalance(data.product_id,data.source_warehouse_id))throw Error('Saldo insuficiente no estoque de origem.');
+   const {error}=await sb.rpc('fincro_transfer_inventory',{p_company_id:companyId,p_product_id:data.product_id,p_source_warehouse_id:data.source_warehouse_id,p_destination_warehouse_id:data.destination_warehouse_id,p_quantity:data.quantity,p_unit_cost:data.unit_cost,p_transfer_date:data.transfer_date,p_notes:data.notes});
+   if(error)throw error;
+   stockMovements=await q('inventory_movements','*','movement_date');
+   renderInventory();
+   alert('Transferência registrada. A saída e a entrada foram lançadas nos dois estoques.');
+  });
+ setTimeout(()=>{
+  const f=$('modalForm');if(!f)return;
+  const src=f.elements.namedItem('source_warehouse_id');if(src)src.value=source;
+  const dst=f.elements.namedItem('destination_warehouse_id');if(dst&&destinations.length)dst.value=destinations[0].id;
+  const date=f.elements.namedItem('transfer_date');if(date)date.value=today();
+  const cost=f.elements.namedItem('unit_cost');if(cost)cost.value='0';
+ },0);
+}
 function addStockMovement(productId=''){if(!selectedWarehouseId){alert('Cadastre ou selecione um estoque primeiro.');return}modal('Nova movimentação de estoque',field('product_id','Produto','select',true,products.filter(p=>p.is_active!==false).map(p=>({value:p.id,label:p.name})))+field('movement_type','Tipo','select',true,[{value:'in',label:'Entrada'},{value:'out',label:'Saída'},{value:'adjustment',label:'Ajuste positivo'}])+field('quantity','Quantidade','number')+field('unit_cost','Custo unitário (R$)','number',true)+field('movement_date','Data','date')+field('source','Origem/documento','text',false)+field('notes','Observações','text',false,null,true),async f=>{const data={company_id:companyId,product_id:f.get('product_id'),movement_type:f.get('movement_type'),quantity:Number(f.get('quantity')),unit_cost:Number(f.get('unit_cost')||0),movement_date:f.get('movement_date')||today(),source:f.get('source')||null,notes:f.get('notes')||null};if(!data.product_id||data.quantity<=0||data.unit_cost<0)throw Error('Produto, quantidade positiva e custo não negativo são obrigatórios.');if(data.movement_type==='out'&&stockBalance(data.product_id,selectedWarehouseId)<data.quantity)throw Error('Saldo insuficiente neste estoque.');const {error}=await sb.rpc('fincro_register_inventory_movement',{p_company_id:companyId,p_product_id:data.product_id,p_movement_type:data.movement_type,p_quantity:data.quantity,p_unit_cost:data.unit_cost,p_movement_date:data.movement_date,p_source:data.source,p_notes:data.notes,p_warehouse_id:selectedWarehouseId});if(error)throw error;stockMovements=await q('inventory_movements','*','movement_date');renderInventory()});if(productId){setTimeout(()=>{const sel=document.querySelector('#modalFields select[name="product_id"]');if(sel)sel.value=productId},0)}}
 
 function fiscalModelLabel(m){return {NFE:'NF-e 55',NFCE:'NFC-e 65',NFSE:'NFS-e'}[m]||m}
