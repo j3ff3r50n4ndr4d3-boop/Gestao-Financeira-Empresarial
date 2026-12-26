@@ -88,11 +88,12 @@
   </div>
   <div class="card">
    <div class="section"><h2>Certificado digital A1</h2><span class="tag">ICP-Brasil</span></div>
-   <div class="notice">Por segurança, o arquivo .PFX/.P12 e a senha não devem ser enviados ao navegador, GitHub ou banco público. O cofre de certificados do backend será conectado na próxima etapa, com criptografia e acesso restrito.</div>
-   <div class="statrow"><span>Arquivo do certificado</span><b class="negative">Não cadastrado</b></div>
-   <div class="statrow"><span>Validade / CNPJ</span><b>Não verificados</b></div>
-   <div class="statrow"><span>Assinatura XML / mTLS</span><b>Pendente</b></div>
-   <p class="muted" style="font-size:11px">Não compartilhe a senha do certificado nesta conversa. A produção só será habilitada após validação do certificado, credenciamento fiscal e testes de homologação.</p>
+   <div class="notice">O envio é feito diretamente ao backend por conexão segura. O arquivo e a senha são criptografados antes de serem armazenados. A validação de CNPJ e validade ainda será uma etapa separada.</div>
+   <div class="field"><label>Arquivo A1 (.PFX ou .P12)</label><input id="fiscalCertificateFile" type="file" accept=".pfx,.p12,application/x-pkcs12"></div>
+   <div class="field"><label>Senha do certificado</label><input id="fiscalCertificatePassword" type="password" autocomplete="new-password" maxlength="1024" placeholder="Digite a senha do A1"></div>
+   <div class="actions"><button class="primary" id="fiscalCertificateUploadBtn" onclick="uploadFiscalCertificate()">Enviar e criptografar certificado</button><button class="btn" onclick="loadFiscalCertificateStatus()">Atualizar status</button></div>
+   <div id="fiscalCertificateStatus" class="notice" role="status" aria-live="polite">Nenhum certificado cadastrado.</div>
+   <p class="muted" style="font-size:11px">O certificado confirmado é e-CNPJ da empresa. Não envie o arquivo nem a senha por e-mail ou conversa. Após o envio, ainda será necessário validar o conteúdo do A1 antes de liberar qualquer emissão.</p>
   </div>
  </div>
  <div class="card" style="margin-top:13px">
