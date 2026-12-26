@@ -12,7 +12,7 @@ async function loadCompanies(){let {data,error}=await sb.from('companies').selec
 $('companySelect').addEventListener('change',async e=>{companyId=e.target.value;updateAgentAccess();await refreshAll()});
 async function q(table,select='*',order=null){let req=sb.from(table).select(select).eq('company_id',companyId);if(order)req=req.order(order,{ascending:false});let {data,error}=await req;if(error)throw error;return data||[]}
 async function refreshAll(){if(!companyId)return;try{[branches,banks,categories,costs,contacts,txs,budgets,statementLines,recurring,ledgerAccounts,journalEntries,journalLines,employees,payrollRuns,payrollItems,products,stockMovements,taxObligations,fiscalSettings,fiscalDocuments]=await Promise.all([q('branches'),q('bank_accounts'),q('financial_categories'),q('cost_centers'),q('contacts'),q('financial_transactions','*','due_date'),q('budgets','*','period_month'),q('bank_statement_lines','*','posted_at'),q('recurring_rules'),q('chart_of_accounts'),q('journal_entries','*','entry_date'),q('journal_lines'),q('employees','*','full_name'),q('payroll_runs','*','competence'),q('payroll_items'),q('inventory_products','*','name'),q('inventory_movements','*','movement_date'),q('tax_obligations','*','due_date'),q('fiscal_settings'),q('fiscal_documents','*','created_at')]);renderAll()}catch(e){alert('Erro ao carregar dados: '+e.message)}}
-function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const t={dashboard:['Visão geral','Indicadores financeiros consolidados.'],transactions:['Contas a pagar e receber','Gerencie compromissos e liquidações.'],cashflow:['Fluxo de caixa','Movimentações realizadas e projeções.'],workingcapital:['Capital de giro e liquidez','NCG, indicadores de liquidez, obrigações e projeções.'],dre:['DRE gerencial','Resultado financeiro do período.'],accounting:['Contabilidade','Plano de contas, partidas dobradas e balanço gerencial.'],banks:['Contas bancárias','Saldos e contas da empresa.'],ofx:['Importação OFX','Conciliação de extratos bancários.'],reconcile:['Conciliação bancária','Associe linhas do extrato aos lançamentos financeiros.'],recurring:['Lançamentos recorrentes','Programe despesas e receitas periódicas.'],branches:['Empresas e filiais','Estrutura empresarial e unidades.'],contacts:['Clientes e fornecedores','Cadastro de parceiros comerciais.'],categories:['Categorias e custos','Plano financeiro e centros de custo.'],budgets:['Orçamentos','Planejamento versus realizado.'],employees:['Funcionários','Cadastro e situação da equipe.'],payroll:['Folha de pagamento','Competências, descontos e encargos.'],inventory:['Estoque','Produtos, materiais e movimentações.'],taxes:['Obrigações tributárias','Controle de vencimentos e pagamentos.'],fiscal:['Emissor de notas fiscais','NF-e, NFC-e, NFS-e, certificado A1 e homologação.'],reports:['Relatórios','Exportação e análise dos dados.'],agents:['Central de Agentes IA','Assistentes internos para você e os gestores.'],settings:['Backup e segurança','Faça cópias, restaure ou limpe os dados da empresa ativa.']};$('pageTitle').textContent=t[p][0];$('pageSub').textContent=t[p][1];renderAll();if(p==='agents')loadAgentConversations()}
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const t={dashboard:['Visão geral','Indicadores financeiros consolidados.'],transactions:['Contas a pagar e receber','Gerencie compromissos e liquidações.'],cashflow:['Fluxo de caixa','Movimentações realizadas e projeções.'],workingcapital:['Capital de giro e liquidez','NCG, indicadores de liquidez, obrigações e projeções.'],dre:['DRE gerencial','Resultado financeiro do período.'],accounting:['Contabilidade','Plano de contas, partidas dobradas e balanço gerencial.'],banks:['Contas bancárias','Saldos e contas da empresa.'],ofx:['Importação OFX','Conciliação de extratos bancários.'],reconcile:['Conciliação bancária','Associe linhas do extrato aos lançamentos financeiros.'],recurring:['Lançamentos recorrentes','Programe despesas e receitas periódicas.'],branches:['Empresas e filiais','Estrutura empresarial e unidades.'],contacts:['Clientes e fornecedores','Cadastro de parceiros comerciais.'],categories:['Categorias e custos','Plano financeiro e centros de custo.'],budgets:['Orçamentos','Planejamento versus realizado.'],employees:['Funcionários','Cadastro e situação da equipe.'],payroll:['Folha de pagamento','Competências, descontos e encargos.'],inventory:['Estoque','Produtos, materiais e movimentações.'],taxes:['Obrigações tributárias','Controle de vencimentos e pagamentos.'],fiscal:['Emissor de notas fiscais','NF-e, NFC-e, NFS-e, certificado A1 e homologação.'],reports:['Relatórios','Exportação e análise dos dados.'],agents:['Central de Agentes IA','Assistentes internos para você e os gestores.'],settings:['Backup e segurança','Faça cópias, restaure ou limpe os dados da empresa ativa.']};$('pageTitle').textContent=t[p][0];$('pageSub').textContent=t[p][1];renderAll();if(p==='fiscal')loadFiscalCertificateStatus();if(p==='agents')loadAgentConversations()}
 document.querySelectorAll('.nav[data-page]').forEach(n=>n.addEventListener('click',()=>go(n.dataset.page)));
 function periodTx(){let p=$('period').value;return txs.filter(t=>{const d=t.status==='paid'?(t.paid_at||t.due_date):t.due_date;return p==='all'||(p==='year'?d.startsWith(today().slice(0,4)):d.startsWith(month()))})}$('period').addEventListener('change',renderAll);
 function renderAll(){syncDemoControls();for(const id of ['reportStart','cfStart','dreStart'])if($(id)&&!$(id).value)$(id).value=month()+'-01';for(const id of ['reportEnd','cfEnd','dreEnd'])if($(id)&&!$(id).value)$(id).value=today();renderReports();renderDashboard();renderWorkingCapital();renderTransactions();renderCashflow();renderDRE();renderBanks();renderCompanies();renderContacts();renderCategories();renderBudgets();renderReconciliation();renderRecurring();renderAccounting();renderEmployees();renderPayroll();renderInventory();renderTaxes();renderFiscal();fillOFXAccounts()}
@@ -381,6 +381,46 @@ function addStockMovement(productId=''){modal('Nova movimentação de estoque',f
 function fiscalModelLabel(m){return {NFE:'NF-e 55',NFCE:'NFC-e 65',NFSE:'NFS-e'}[m]||m}
 function fiscalEnvLabel(e){return e==='production'?'Produção':'Homologação'}
 function fiscalStatusLabel(s){return {draft:'Rascunho',queued:'Na fila',processing:'Processando',authorized:'Autorizada',rejected:'Rejeitada',cancelled:'Cancelada',denied:'Denegada',error:'Erro'}[s]||s}
+async function fiscalVaultRequest(method='GET',formData=null){
+ const {data:{session},error:sessionError}=await sb.auth.getSession();
+ if(sessionError||!session?.access_token)throw new Error('Sua sessão expirou. Entre novamente no FINCRO PRO.');
+ const headers={'Authorization':'Bearer '+session.access_token,'apikey':SUPABASE_PUBLISHABLE_KEY};
+ const url=SUPABASE_URL+'/functions/v1/fiscal-certificate-vault'+(method==='GET'?'?company_id='+encodeURIComponent(companyId):'');
+ const response=await fetch(url,{method,headers,body:formData||undefined});
+ const result=await response.json().catch(()=>({error:'Resposta inválida do servidor.'}));
+ if(!response.ok)throw new Error(result.error||'Falha ao comunicar com o cofre fiscal.');
+ return result;
+}
+async function loadFiscalCertificateStatus(){
+ const box=$('fiscalCertificateStatus');if(!box||!companyId)return;
+ box.textContent='Consultando cofre seguro...';
+ try{
+  const result=await fiscalVaultRequest('GET'),cert=result.certificates?.[0];
+  if(!cert){box.textContent='Nenhum certificado cadastrado para esta empresa.';$('fiscalCertificate').textContent='Pendente';return}
+  const when=cert.created_at?new Date(cert.created_at).toLocaleString('pt-BR'):'—';
+  box.textContent='Arquivo recebido e criptografado: '+cert.original_file_name+' · Enviado em '+when+'. Validação do CNPJ e da validade pendente.';
+  $('fiscalCertificate').textContent='Recebido — validar';
+ }catch(e){box.textContent='Não foi possível consultar o cofre: '+e.message}
+}
+async function uploadFiscalCertificate(){
+ const file=$('fiscalCertificateFile')?.files?.[0],password=$('fiscalCertificatePassword')?.value||'';
+ if(!file){alert('Selecione o arquivo .PFX ou .P12.');return}
+ if(!/\.(pfx|p12)$/i.test(file.name)){alert('Formato inválido. Selecione um arquivo .PFX ou .P12.');return}
+ if(file.size<1||file.size>10*1024*1024){alert('O arquivo deve ter até 10 MB.');return}
+ if(!password){alert('Informe a senha do certificado.');return}
+ if(!confirm('Confirma o envio do certificado A1 e-CNPJ da empresa ativa? O arquivo e a senha serão enviados ao backend para criptografia.'))return;
+ const button=$('fiscalCertificateUploadBtn'),box=$('fiscalCertificateStatus');
+ button.disabled=true;box.textContent='Enviando e criptografando no backend...';
+ try{
+  const form=new FormData();form.append('company_id',companyId);form.append('certificate_file',file);form.append('certificate_password',password);
+  const result=await fiscalVaultRequest('POST',form);
+  $('fiscalCertificateFile').value='';$('fiscalCertificatePassword').value='';
+  box.textContent=result.message||'Certificado recebido. Validação ainda pendente.';
+  $('fiscalCertificate').textContent='Recebido — validar';
+  await loadFiscalCertificateStatus();
+ }catch(e){box.textContent='Falha no envio: '+e.message}
+ finally{button.disabled=false}
+}
 function renderFiscal(){
  const model=$('fiscalModel')?.value||'NFE';
  const cfg=fiscalSettings.find(x=>x.fiscal_model===model);
@@ -392,7 +432,7 @@ function renderFiscal(){
  if($('fiscalDocCount'))$('fiscalDocCount').textContent=fiscalDocuments.length;
  if($('fiscalAuthorized'))$('fiscalAuthorized').textContent=fiscalDocuments.filter(x=>x.status==='authorized'&&x.protocol).length;
  if($('fiscalEnvironment'))$('fiscalEnvironment').textContent=fiscalSettings.some(x=>x.environment==='production')?'Configuração mista':'Homologação';
- if($('fiscalCertificate'))$('fiscalCertificate').textContent='Pendente';
+ if($('fiscalCertificate')&&!$('fiscalCertificateStatus'))$('fiscalCertificate').textContent='Pendente';
  if($('fiscalDocumentRows'))$('fiscalDocumentRows').innerHTML=fiscalDocuments.length?fiscalDocuments.map(d=>'<tr><td>'+fmt(String(d.created_at||'').slice(0,10))+'</td><td>'+fiscalModelLabel(d.fiscal_model)+'</td><td>'+fiscalEnvLabel(d.environment)+'</td><td>'+esc(d.recipient_name||'—')+'</td><td>'+money(d.total_amount)+'</td><td><span class="tag">'+fiscalStatusLabel(d.status)+'</span></td><td>'+esc(d.protocol||'—')+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">Nenhum documento fiscal registrado.</td></tr>';
 }
 function loadFiscalModelSettings(){renderFiscal()}
