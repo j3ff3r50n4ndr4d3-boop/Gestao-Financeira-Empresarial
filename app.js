@@ -426,9 +426,10 @@ function productForm(p=null){
  const initialQuantity=p?0:decimal(f.get('initial_quantity'),true)||0;
  if([data.cost_price,data.sale_price,data.min_stock,initialQuantity].some(x=>x!==null&&x<0))throw Error('Valores não podem ser negativos.');
  if(initialQuantity>0&&!selectedWarehouseId)throw Error('Selecione um estoque antes de informar a quantidade inicial.');
+ if(data.sku){let skuCheck=sb.from('inventory_products').select('id,name').eq('company_id',companyId).eq('sku',data.sku);if(p)skuCheck=skuCheck.neq('id',p.id);const {data:matches,error:skuError}=await skuCheck.limit(1);if(skuError)throw skuError;if(matches?.length)throw Error('O SKU "'+data.sku+'" já está cadastrado no produto "'+matches[0].name+'". Informe outro código.');}
  let productId;
  if(p){const res=await sb.from('inventory_products').update(data).eq('id',p.id).eq('company_id',companyId);if(res.error)throw res.error;productId=p.id}
- else{const res=await sb.from('inventory_products').insert(data).select('id').single();if(res.error)throw res.error;productId=res.data.id;if(initialQuantity>0){const {error}=await sb.rpc('fincro_register_inventory_movement',{p_company_id:companyId,p_product_id:productId,p_movement_type:'in',p_quantity:initialQuantity,p_unit_cost:data.cost_price,p_movement_date:today(),p_source:'Saldo inicial do cadastro',p_notes:'Quantidade informada no cadastro do produto.',p_warehouse_id:selectedWarehouseId});if(error)throw Error('Produto cadastrado, mas não foi possível registrar a quantidade inicial: '+error.message)}}
+ else{const res=await sb.from('inventory_products').insert(data).select('id').single();if(res.error){if(res.error.code==='23505')throw Error('Este SKU já está cadastrado. Informe um código diferente para o produto principal.');throw res.error}productId=res.data.id;if(initialQuantity>0){const {error}=await sb.rpc('fincro_register_inventory_movement',{p_company_id:companyId,p_product_id:productId,p_movement_type:'in',p_quantity:initialQuantity,p_unit_cost:data.cost_price,p_movement_date:today(),p_source:'Saldo inicial do cadastro',p_notes:'Quantidade informada no cadastro do produto.',p_warehouse_id:selectedWarehouseId});if(error)throw Error('Produto cadastrado, mas não foi possível registrar a quantidade inicial: '+error.message)}}
  if(isParent){
   const colors=[...new Set(String(f.get('variant_colors')||'').split(',').map(x=>x.trim()).filter(Boolean))];
   const sizes=[...new Set(String(f.get('variant_sizes')||'').split(',').map(x=>x.trim()).filter(Boolean))];
@@ -439,24 +440,27 @@ function productForm(p=null){
    if(readError)throw readError;
    const byVariant=new Map((existing||[]).map(v=>[String(v.variant_color).toLowerCase()+'|'+String(v.variant_size).toLowerCase(),v]));
    const quantities=new Map();
-   String(f.get('variant_quantities')||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).forEach((line,i)=>{
-    const parts=line.split('|').map(x=>x.trim());
-    if(parts.length!==3)throw Error('Linha '+(i+1)+': use Cor | Tamanho | Quantidade.');
-    const qty=decimal(parts[2]);
+   for(let ci=0;ci<colors.length;ci++)for(let si=0;si<sizes.length;si++){
+    const raw=f.get('variant_qty_'+ci+'_'+si),qty=raw===''||raw==null?0:decimal(raw);
     if(qty<0)throw Error('As quantidades não podem ser negativas.');
-    const key=parts[0].toLowerCase()+'|'+parts[1].toLowerCase();
-    if(quantities.has(key))throw Error('Quantidade repetida para '+parts[0]+' / '+parts[1]+'.');
-    quantities.set(key,{color:parts[0],size:parts[1],qty});
-   });
+    quantities.set(colors[ci].toLowerCase()+'|'+sizes[si].toLowerCase(),{color:colors[ci],size:sizes[si],qty});
+   }
    const requested=[...quantities.values()];
    for(const qv of requested)if(!colors.some(x=>x.toLowerCase()===qv.color.toLowerCase())||!sizes.some(x=>x.toLowerCase()===qv.size.toLowerCase()))throw Error('A quantidade informada para '+qv.color+' / '+qv.size+' não corresponde às cores e tamanhos cadastrados.');
    if(requested.some(x=>x.qty>0)&&!selectedWarehouseId)throw Error('Selecione um estoque antes de informar quantidades.');
+   const {data:skuRows,error:skuReadError}=await sb.from('inventory_products').select('sku,name').eq('company_id',companyId).not('sku','is',null);
+   if(skuReadError)throw skuReadError;
+   const usedSkus=new Map((skuRows||[]).map(x=>[String(x.sku).toUpperCase(),x.name]));
    const rows=[];
    for(const color of colors)for(const size of sizes){
     const key=color.toLowerCase()+'|'+size.toLowerCase();
     if(byVariant.has(key))continue;
     const suffix=(color+'-'+size).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
-    rows.push({company_id:companyId,parent_product_id:productId,sku:(data.sku?data.sku+'-':'')+suffix,name:data.name+' — '+color+' / '+size,unit:data.unit,cost_price:data.cost_price,sale_price:data.sale_price,min_stock:0,variant_color:color,variant_size:size,is_active:true});
+    const baseSku=(data.sku?data.sku+'-':'')+suffix;
+    let variantSku=baseSku,n=2;
+    while(usedSkus.has(variantSku.toUpperCase())){variantSku=baseSku+'-'+n;n++}
+    usedSkus.set(variantSku.toUpperCase(),data.name+' — '+color+' / '+size);
+    rows.push({company_id:companyId,parent_product_id:productId,sku:variantSku,name:data.name+' — '+color+' / '+size,unit:data.unit,cost_price:data.cost_price,sale_price:data.sale_price,min_stock:0,variant_color:color,variant_size:size,is_active:true});
    }
    if(rows.length){const {data:created,error}=await sb.from('inventory_products').insert(rows).select('id,variant_color,variant_size');if(error)throw error;for(const v of created)byVariant.set(String(v.variant_color).toLowerCase()+'|'+String(v.variant_size).toLowerCase(),v)}
    for(const qv of requested)if(qv.qty>0){
