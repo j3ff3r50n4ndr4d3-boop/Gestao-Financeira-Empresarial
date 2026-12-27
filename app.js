@@ -570,14 +570,17 @@ async function fiscalVaultRequest(method='GET',formData=null){
 }
 async function loadFiscalCertificateStatus(){
  const box=$('fiscalCertificateStatus');if(!box||!companyId)return;
- box.textContent='Consultando cofre seguro...';
+ box.textContent='Consultando e validando certificado no cofre seguro...';
  try{
   const result=await fiscalVaultRequest('GET'),cert=result.certificates?.[0];
   if(!cert){box.textContent='Nenhum certificado cadastrado para esta empresa.';$('fiscalCertificate').textContent='Pendente';return}
   const when=cert.created_at?new Date(cert.created_at).toLocaleString('pt-BR'):'—';
-  box.textContent='Arquivo recebido e criptografado: '+cert.original_file_name+' · Enviado em '+when+'. Validação do CNPJ e da validade pendente.';
-  $('fiscalCertificate').textContent='Recebido — validar';
- }catch(e){box.textContent='Não foi possível consultar o cofre: '+e.message}
+  const labels={valid:'VALIDADO',expired:'VENCIDO',invalid:'INVÁLIDO',revoked:'REVOGADO',uploaded_pending_validation:'PENDENTE'};
+  const cnpj=cert.certificate_cnpj?'CNPJ validado: '+cert.certificate_cnpj:'CNPJ não confirmado';
+  const period=cert.valid_from&&cert.valid_until?'Validade: '+new Date(cert.valid_from).toLocaleDateString('pt-BR')+' até '+new Date(cert.valid_until).toLocaleDateString('pt-BR'):'Período de validade não confirmado';
+  box.textContent=(result.message||'Certificado consultado.')+' Status: '+(labels[cert.certificate_status]||cert.certificate_status||'PENDENTE')+'. Arquivo: '+cert.original_file_name+'. Enviado em '+when+'. '+cnpj+'. '+period+'.';
+  $('fiscalCertificate').textContent=labels[cert.certificate_status]||'Pendente';
+ }catch(e){box.textContent='Não foi possível consultar/validar o certificado: '+e.message}
 }
 async function uploadFiscalCertificate(){
  const file=$('fiscalCertificateFile')?.files?.[0],password=$('fiscalCertificatePassword')?.value||'';
